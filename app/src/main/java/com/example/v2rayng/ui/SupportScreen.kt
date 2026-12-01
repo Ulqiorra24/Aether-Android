@@ -120,8 +120,8 @@ fun SupportScreen(viewModel: MainViewModel) {
                                     Text(
                                         text = if (isAdmin) "Поддержка" else "Я",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = if (isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                        fontWeight = FontWeight.Bold,
                                         fontSize = 11.sp
                                     )
                                     Spacer(Modifier.height(2.dp))
