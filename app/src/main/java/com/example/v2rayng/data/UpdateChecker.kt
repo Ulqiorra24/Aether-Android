@@ -15,7 +15,7 @@ data class UpdateInfo(
 )
 
 object UpdateChecker {
-    private const val GITHUB_RELEASES_API = "https://api.github.com/repos/Ulqiorra24/Aether/releases/latest"
+    private const val GITHUB_RELEASES_API = "https://api.github.com/repos/Ulqiorra24/Aether-Android/releases/latest"
 
     suspend fun checkForUpdate(currentVersionName: String): UpdateInfo? = withContext(Dispatchers.IO) {
         try {
