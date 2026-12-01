@@ -117,15 +117,14 @@ fun SupportScreen(viewModel: MainViewModel) {
                                 modifier = Modifier.widthIn(max = 280.dp)
                             ) {
                                 Column(modifier = Modifier.padding(12.dp)) {
-                                    if (isAdmin) {
-                                        Text(
-                                            text = "Поддержка",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                            fontSize = 11.sp
-                                        )
-                                        Spacer(Modifier.height(2.dp))
-                                    }
+                                    Text(
+                                        text = if (isAdmin) "Поддержка" else "Я",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 11.sp
+                                    )
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = msg.message,
                                         style = MaterialTheme.typography.bodyMedium,
