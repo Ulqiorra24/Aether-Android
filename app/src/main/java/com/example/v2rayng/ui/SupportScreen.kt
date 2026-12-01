@@ -170,3 +170,63 @@ fun SupportScreen(viewModel: MainViewModel) {
         }
     }
 }
+
+@androidx.compose.ui.tooling.preview.Preview
+@Composable
+fun SupportScreenPreview() {
+    com.example.v2rayng.ui.theme.AetherTheme {
+        Surface {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                listOf(
+                    com.example.v2rayng.data.SupportMessage(1, "Здравствуйте! Чем могу помочь?", true, System.currentTimeMillis()),
+                    com.example.v2rayng.data.SupportMessage(2, "Привет, 123", false, System.currentTimeMillis()),
+                    com.example.v2rayng.data.SupportMessage(3, "Re", true, System.currentTimeMillis()),
+                    com.example.v2rayng.data.SupportMessage(4, "123", false, System.currentTimeMillis())
+                ).forEach { msg ->
+                    val isAdmin = msg.isAdmin
+                    val align = if (isAdmin) Alignment.Start else Alignment.End
+                    val bubbleColor = if (isAdmin) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.primary
+                    val textColor = if (isAdmin) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onPrimary
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = align
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(
+                                topStart = 16.dp,
+                                topEnd = 16.dp,
+                                bottomStart = if (isAdmin) 4.dp else 16.dp,
+                                bottomEnd = if (isAdmin) 16.dp else 4.dp
+                            ),
+                            color = bubbleColor,
+                            modifier = Modifier.widthIn(max = 280.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text(
+                                    text = if (isAdmin) "Поддержка" else "Я",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (isAdmin) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = msg.message,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = textColor,
+                                    fontSize = 14.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
