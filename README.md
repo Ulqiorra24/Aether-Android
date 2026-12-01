@@ -1,11 +1,11 @@
 # 🛡️ Aether — Modern Android X-UI & VLESS VPN Client
 
-[![Download APK](https://img.shields.io/badge/Download-APK_v0.9.4-2EA043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Ulqiorra24/Aether-Android/releases/latest)
+[![Download APK](https://img.shields.io/badge/Download-APK_v0.9.3-2EA043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Ulqiorra24/Aether-Android/releases/latest)
 [![Release](https://img.shields.io/github/v/release/Ulqiorra24/Aether-Android?style=for-the-badge&label=Latest%20Release&color=0969DA)](https://github.com/Ulqiorra24/Aether-Android/releases/latest)
 [![Kotlin](https://img.shields.io/badge/Kotlin-2.0+-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)](https://kotlinlang.org/)
 [![Jetpack Compose](https://img.shields.io/badge/Compose-Material_3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)](https://developer.android.com/jetpack/compose)
 
-> 📦 **[Скачать Aether APK (v0.9.4)](https://github.com/Ulqiorra24/Aether-Android/releases/latest)** — официальный готовый файл релиза для Android.
+> 📦 **[Скачать Aether APK (v0.9.3)](https://github.com/Ulqiorra24/Aether-Android/releases/latest)** — официальный готовый файл релиза для Android.
 
 ---
 
