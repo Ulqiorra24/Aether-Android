@@ -1,4 +1,4 @@
-# 🛡️ Aether — Modern Android X-UI & VLESS VPN Client
+# 🛡️ Aether — Modern Android X-UI & VLESS Client
 
 [![Download APK](https://img.shields.io/badge/Download-APK_v0.9.5-2EA043?style=for-the-badge&logo=android&logoColor=white)](https://github.com/Ulqiorra24/Aether-Android/releases/latest)
 [![Release](https://img.shields.io/github/v/release/Ulqiorra24/Aether-Android?style=for-the-badge&label=Latest%20Release&color=0969DA)](https://github.com/Ulqiorra24/Aether-Android/releases/latest)
