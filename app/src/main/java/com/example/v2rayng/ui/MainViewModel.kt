@@ -105,6 +105,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     var themeMode by mutableStateOf(prefs.themeMode)
         private set
 
+    var classicTheme by mutableStateOf(prefs.classicTheme)
+        private set
+
     var subscriptionContent by mutableStateOf(prefs.getSubscription(username))
         private set
 
@@ -1012,6 +1015,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun updateClassicTheme(enabled: Boolean) {
+        classicTheme = enabled
+        prefs.classicTheme = enabled
+    }
+
     fun updateThemeMode(mode: String) {
         themeMode = mode
         prefs.themeMode = mode
@@ -1058,16 +1066,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun loginUser(emailOrLogin: String, pass: String) {
+        if (isAuthLoading) return
         isAuthLoading = true
         authError = null
+        authMessage = null
         authChallengeId = null
         viewModelScope.launch {
-            val result = authRepository.login(fixedHost, emailOrLogin, pass)
+            val result = authRepository.loginStart(fixedHost, emailOrLogin, pass)
             isAuthLoading = false
-            result.onSuccess { authResult ->
-                handleAuthSuccess(authResult.username, authResult)
+            result.onSuccess { challengeId ->
+                authChallengeId = challengeId
             }.onFailure { error ->
                 authError = error.localizedMessage ?: "Ошибка входа"
+            }
+        }
+    }
+
+    fun confirmLogin(challengeId: String, code: String) {
+        if (isAuthLoading || authChallengeId != challengeId || !code.matches(Regex("[0-9]{6}"))) return
+        isAuthLoading = true
+        authError = null
+        viewModelScope.launch {
+            val result = authRepository.loginConfirm(fixedHost, challengeId, code)
+            isAuthLoading = false
+            result.onSuccess { authResult ->
+                authChallengeId = null
+                handleAuthSuccess(authResult.username, authResult)
+            }.onFailure { error ->
+                authError = error.localizedMessage ?: "Ошибка подтверждения входа"
             }
         }
     }

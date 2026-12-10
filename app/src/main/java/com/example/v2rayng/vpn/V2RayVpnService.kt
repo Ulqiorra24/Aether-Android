@@ -68,7 +68,10 @@ class V2RayVpnService : VpnService() {
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
             val callback = object : ConnectivityManager.NetworkCallback() {
+                private val availableNetworks = mutableSetOf<Network>()
+
                 override fun onAvailable(network: Network) {
+                    availableNetworks.add(network)
                     isNetworkAvailable = true
                     try { setUnderlyingNetworks(arrayOf(network)) } catch (_: Exception) {}
                     addLog("INFO", "Сеть доступна, проверка VPN-соединения…")
@@ -76,16 +79,19 @@ class V2RayVpnService : VpnService() {
                 }
 
                 override fun onLost(network: Network) {
-                    isNetworkAvailable = false
-                    addLog("WARN", "Сеть отключена")
+                    availableNetworks.remove(network)
+                    isNetworkAvailable = availableNetworks.isNotEmpty()
+                    try { setUnderlyingNetworks(availableNetworks.toTypedArray().takeIf { it.isNotEmpty() }) } catch (_: Exception) {}
+                    if (isNetworkAvailable) watchdogSignal.trySend(Unit)
+                    else addLog("WARN", "Сеть отключена")
                 }
 
                 override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
                     val isValid = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-                    isNetworkAvailable = isValid
-                    if (isValid) {
-                        try { setUnderlyingNetworks(arrayOf(network)) } catch (_: Exception) {}
-                    }
+                    if (isValid) availableNetworks.add(network) else availableNetworks.remove(network)
+                    val wasAvailable = isNetworkAvailable
+                    isNetworkAvailable = availableNetworks.isNotEmpty()
+                    if (!wasAvailable && isNetworkAvailable) watchdogSignal.trySend(Unit)
                 }
             }
             networkCallback = callback
@@ -384,81 +390,89 @@ class V2RayVpnService : VpnService() {
         bypassRu: Boolean
     ) {
         watchdogJob?.cancel()
-        val candidateUris = if (allNodeUris.isNotEmpty()) allNodeUris else listOf(initialUri)
-        if (candidateUris.size <= 1) return
-
+        val candidateUris = (allNodeUris + initialUri).distinct().filter {
+            runCatching { V2RayConfigParser.parse(it) }.isSuccess
+        }
+        val nodeNames = allNodeUris.zip(allNodeNames).toMap()
         watchdogJob = scope.launch(Dispatchers.IO) {
             var currentUri = initialUri
+            var recovering = false
             var failCount = 0
             while (isActive && !stopRequested) {
-                withTimeoutOrNull(10_000L) {
-                    watchdogSignal.receive()
-                }
-                if (stopRequested) break
-
+                withTimeoutOrNull(10_000L) { watchdogSignal.receive() }
                 if (!isNetworkAvailable) {
                     failCount = 0
-                    addLog("WARN", "Ожидание подключения к сети…")
                     continue
                 }
 
-                val isSuccess = probeProxyHealth()
-                if (isSuccess) {
+                val healthy = probeProxyHealth()
+                ensureActive()
+                if (healthy) {
                     failCount = 0
-                } else {
-                    if (!isDeviceConnectedToInternet()) {
-                        failCount = 0
-                        addLog("WARN", "Устройство не подключено к интернету. Ожидание сети…")
-                        continue
-                    }
-
-                    failCount++
-                    addLog("WARN", "Проверка VPN не пройдена ($failCount/2)")
-                    if (failCount >= 2) {
-                        failCount = 0
-                        addLog("WARN", "Потеря связи с сервером. Поиск рабочего узла…")
-
-                        val bestWorkingUri = findBestWorkingNode(candidateUris, currentUri)
-                        if (bestWorkingUri != null) {
-                            currentUri = bestWorkingUri
-                            val nextIndex = candidateUris.indexOf(currentUri)
-                            val nextName = allNodeNames.getOrNull(nextIndex)
-                                ?: try { V2RayConfigParser.parse(currentUri).name } catch (_: Exception) { "Backup" }
-
-                            addLog("WARN", "Автовыбор переключает на сервер: $nextName")
-
-                            withContext(Dispatchers.Main) {
-                                try {
-                                    android.widget.Toast.makeText(
-                                        applicationContext,
-                                        "Сервер автоматически сменён на $nextName из-за помех на линии",
-                                        android.widget.Toast.LENGTH_LONG
-                                    ).show()
-                                } catch (_: Exception) {}
-                                mutableStatus.value = VpnStatus(VpnPhase.CONNECTED, "Автовыбор: переключение на $nextName…")
-                            }
-
-                            lifecycleMutex.withLock {
-                                if (stopRequested) return@withLock
-                                try {
-                                    val node = V2RayConfigParser.parse(currentUri)
-                                    val hasGeoAssets = File(filesDir, "geosite.dat").exists() && File(filesDir, "geosite.dat").length() > 0 &&
-                                                       File(filesDir, "geoip.dat").exists() && File(filesDir, "geoip.dat").length() > 0
-                                    val config = V2RayConfigParser.createConfig(node, bypassLan, bypassRu, hasGeoAssets = hasGeoAssets)
-
-                                    core?.stopLoop()
-                                    core?.startLoop(config, tunInterface!!.fd)
-                                    addLog("INFO", "Сетевая защита автоматически переключена на: $nextName")
-                                    currentConnectedUri.value = currentUri
-                                    withContext(Dispatchers.Main) {
-                                        mutableStatus.value = VpnStatus(VpnPhase.CONNECTED, "Сетевая защита Включена ($nextName)")
-                                        startForeground(NOTIFICATION_ID, notification("Сетевая защита Включена ($nextName)"))
-                                    }
-                                } catch (e: Exception) {
-                                    addLog("ERROR", "Ошибка смены сервера: ${e.message}")
+                    if (recovering) {
+                        val nodeName = nodeNames[currentUri] ?: V2RayConfigParser.parse(currentUri).name
+                        withContext(Dispatchers.Main) {
+                            if (!stopRequested) {
+                                val switched = currentConnectedUri.value != currentUri
+                                currentConnectedUri.value = currentUri
+                                val message = "VPN-соединение восстановлено ($nodeName)"
+                                addLog("INFO", message)
+                                mutableStatus.value = VpnStatus(VpnPhase.CONNECTED, message)
+                                startForeground(NOTIFICATION_ID, notification(message))
+                                if (switched) {
+                                    android.widget.Toast.makeText(applicationContext,
+                                        "Автовыбор переключил VPN на $nodeName", android.widget.Toast.LENGTH_LONG).show()
                                 }
                             }
                         }
+                        recovering = false
+                    }
+                    continue
+                }
+
+                if (!isDeviceConnectedToInternet()) {
+                    failCount = 0
+                    continue
+                }
+
+                failCount++
+                addLog("WARN", "Проверка VPN не пройдена ($failCount/2)")
+                if (failCount < 2) continue
+                failCount = 0
+
+                val nextUri = if (candidateUris.size == 1) currentUri
+                    else findBestWorkingNode(candidateUris, currentUri) ?: currentUri
+                val node = V2RayConfigParser.parse(nextUri)
+                ensureActive()
+                if (!isNetworkAvailable || stopRequested) continue
+                withContext(Dispatchers.Main) {
+                    if (!stopRequested) {
+                        val message = "Восстановление VPN-соединения…"
+                        mutableStatus.value = VpnStatus(VpnPhase.CONNECTED, message)
+                        startForeground(NOTIFICATION_ID, notification(message))
+                    }
+                }
+                recovering = true
+
+                lifecycleMutex.withLock {
+                    if (stopRequested || !isNetworkAvailable) return@withLock
+                    try {
+                        val controller = checkNotNull(core) { "Ядро VPN недоступно" }
+                        val tunnel = checkNotNull(tunInterface) { "VPN-интерфейс недоступен" }
+                        val hasGeoAssets = listOf("geosite.dat", "geoip.dat").all { File(filesDir, it).length() > 0 }
+                        val config = V2RayConfigParser.createConfig(
+                            node, bypassLan, bypassRu, hasGeoAssets = hasGeoAssets, logDir = filesDir.absolutePath
+                        )
+                        addLog("WARN", "Переподключение к серверу: ${node.name}")
+                        controller.stopLoop()
+                        if (stopRequested) return@withLock
+                        controller.startLoop(config, tunnel.fd)
+                        check(controller.isRunning) { "Ядро VPN не запустилось" }
+                        currentUri = nextUri
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        addLog("ERROR", "Не удалось восстановить VPN: ${e.message}")
                     }
                 }
             }
@@ -472,9 +486,12 @@ class V2RayVpnService : VpnService() {
             Pair("1.1.1.1", 53)
         )
         for ((host, port) in targets) {
+            if (stopRequested) return false
             try {
                 val socket = Socket(Proxy(Proxy.Type.SOCKS, InetSocketAddress("127.0.0.1", V2RayConfigParser.SOCKS_PORT)))
+                probeSocket = socket
                 socket.use { s ->
+                    if (stopRequested) return false
                     s.soTimeout = 3_500
                     s.connect(InetSocketAddress.createUnresolved(host, port), 3_500)
                     if (port == 443) {
@@ -495,7 +512,11 @@ class V2RayVpnService : VpnService() {
                         return true
                     }
                 }
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+                // Try another endpoint before declaring the tunnel unavailable.
+            } finally {
+                probeSocket = null
+            }
         }
         return false
     }
@@ -506,6 +527,7 @@ class V2RayVpnService : VpnService() {
         val activeNet = cm?.activeNetwork ?: return false
         val caps = cm.getNetworkCapabilities(activeNet) ?: return false
         if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return false
+        if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)) return true
 
         return try {
             Socket().use { socket ->

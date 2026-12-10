@@ -40,17 +40,27 @@ data class SupportMessage(
 
 class AuthRepository {
 
-    suspend fun login(baseUrl: String, emailOrLogin: String, password: String): Result<AuthResult> =
+    suspend fun loginStart(baseUrl: String, emailOrLogin: String, password: String): Result<String> =
         withContext(Dispatchers.IO) {
-            postJson(
-                urlStr = "$baseUrl/api/auth/login",
-                jsonPayload = JSONObject().apply {
-                    put("email", emailOrLogin.trim())
-                    put("login", emailOrLogin.trim())
-                    put("username", emailOrLogin.trim())
-                    put("password", password)
+            val payload = JSONObject().put("email", emailOrLogin.trim()).put("password", password)
+            requestJson("$baseUrl/api/account/login/start", payload).mapCatching { json ->
+                val challengeId = json.optString("challenge_id")
+                check(json.optString("status") == "verification_required" && challengeId.isNotBlank()) {
+                    "Сервер не вернул запрос на подтверждение."
                 }
-            )
+                challengeId
+            }
+        }
+
+    suspend fun loginConfirm(baseUrl: String, challengeId: String, code: String): Result<AuthResult> =
+        withContext(Dispatchers.IO) {
+            val payload = JSONObject().put("challenge_id", challengeId).put("code", code)
+            requestJson("$baseUrl/api/account/login/confirm", payload).mapCatching { json ->
+                val token = json.optString("token")
+                val username = json.optString("username")
+                check(token.isNotBlank() && username.isNotBlank()) { "Сервер не подтвердил вход." }
+                AuthResult(token, username, json.optString("contact_email"), json.optString("subscription_url"))
+            }
         }
 
     suspend fun registerStart(
@@ -396,29 +406,36 @@ class AuthRepository {
             postSimple(urlStr, payload)
         }
 
-    private fun postSimple(urlStr: String, payload: JSONObject): Result<String> {
+    private fun postSimple(urlStr: String, payload: JSONObject): Result<String> =
+        requestJson(urlStr, payload).map { it.optString("message", "Пароль успешно изменен") }
+
+    private fun requestJson(urlStr: String, payload: JSONObject): Result<JSONObject> {
         return try {
             val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 15_000
-                readTimeout = 15_000
+                readTimeout = 30_000
                 doOutput = true
                 doInput = true
                 setRequestProperty("Content-Type", "application/json; charset=UTF-8")
                 setRequestProperty("Accept", "application/json")
             }
-            OutputStreamWriter(conn.outputStream, "UTF-8").use { os ->
-                os.write(payload.toString())
-                os.flush()
-            }
-            val statusCode = conn.responseCode
-            val stream = if (statusCode in 200..299) conn.inputStream else conn.errorStream
-            val text = BufferedReader(InputStreamReader(stream ?: conn.inputStream, "UTF-8")).use { it.readText() }
-            val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
-            if (statusCode in 200..299) {
-                Result.success(json.optString("message", "Пароль успешно изменен"))
-            } else {
-                Result.failure(Exception(json.optString("message", json.optString("error", "Ошибка сервера ($statusCode)"))))
+            try {
+                OutputStreamWriter(conn.outputStream, "UTF-8").use { os ->
+                    os.write(payload.toString())
+                    os.flush()
+                }
+                val statusCode = conn.responseCode
+                val stream = if (statusCode in 200..299) conn.inputStream else conn.errorStream
+                val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                val json = try { JSONObject(text) } catch (_: Exception) { JSONObject() }
+                if (statusCode in 200..299) {
+                    Result.success(json)
+                } else {
+                    Result.failure(Exception(json.optString("message", json.optString("error", "Ошибка сервера ($statusCode)"))))
+                }
+            } finally {
+                conn.disconnect()
             }
         } catch (e: Exception) {
             Result.failure(e)

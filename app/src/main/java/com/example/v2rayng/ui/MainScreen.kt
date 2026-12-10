@@ -7,6 +7,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -73,6 +76,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import com.example.v2rayng.ui.theme.LocalClassicTheme
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.Color
@@ -151,6 +155,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
         }
     }
     val palette = MaterialTheme.colorScheme
+    val classicTheme = LocalClassicTheme.current
     val dark = palette.background.luminance() < 0.5f
     val versionName = remember(context) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "—"
@@ -186,13 +191,33 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
         containerColor = Color.Transparent,
         modifier = Modifier.background(palette.background).drawBehind {
             drawRect(Brush.radialGradient(
-                listOf(Color(0xFF536DFE).copy(alpha = if (dark) 0.15f else 0.05f), Color.Transparent),
+                listOf(
+                    if (classicTheme) Color(0xFF536DFE).copy(alpha = if (dark) 0.15f else 0.05f)
+                    else Color(0xFFAA4BF1).copy(alpha = if (dark) 0.30f else 0.08f),
+                    Color.Transparent
+                ),
                 center = Offset(size.width, size.height * 0.12f), radius = size.width * 0.95f
             ))
             drawRect(Brush.radialGradient(
-                listOf(Color(0xFF9B2DC3).copy(alpha = if (dark) 0.22f else 0.09f), Color.Transparent),
+                listOf(
+                    if (classicTheme) Color(0xFF9B2DC3).copy(alpha = if (dark) 0.22f else 0.09f)
+                    else Color(0xFF784FEA).copy(alpha = if (dark) 0.26f else 0.09f),
+                    Color.Transparent
+                ),
                 center = Offset(0f, size.height * 0.85f), radius = size.width
             ))
+            if (dark && !classicTheme) {
+                val gridColor = Color(0xFFCD88F4).copy(alpha = 0.09f)
+                val cell = 24.dp.toPx()
+                for (column in 1..(size.width / cell).toInt()) {
+                    val x = column * cell
+                    drawLine(gridColor, Offset(x, 0f), Offset(x, size.height))
+                }
+                for (row in 1..(size.height / cell).toInt()) {
+                    val y = row * cell
+                    drawLine(gridColor, Offset(0f, y), Offset(size.width, y))
+                }
+            }
         },
         bottomBar = {
             Surface(
@@ -301,7 +326,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box(Modifier.size(6.dp).background(
-                        if (viewModel.isConnected) Color(0xFF10B981) else palette.onSurfaceVariant, CircleShape))
+                        if (viewModel.isConnected) palette.tertiary else palette.onSurfaceVariant, CircleShape))
                     Text(
                         if (viewModel.isConnected) "Соединение защищено" else "Ваше личное пространство",
                         style = MaterialTheme.typography.labelMedium,
@@ -318,48 +343,49 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
             val rotation3 = remember { Animatable(0f) }
             
             // Green Splash Animation States on Connection Success
-            val greenSplash1Scale = remember { Animatable(0.8f) }
-            val greenSplash1Alpha = remember { Animatable(0f) }
-            val greenSplash2Scale = remember { Animatable(0.8f) }
-            val greenSplash2Alpha = remember { Animatable(0f) }
-            val greenPulseAlpha = remember { Animatable(0.3f) }
+            val connectionWave1Scale = remember { Animatable(0.8f) }
+            val connectionWave1Alpha = remember { Animatable(0f) }
+            val connectionWave2Scale = remember { Animatable(0.8f) }
+            val connectionWave2Alpha = remember { Animatable(0f) }
+            val connectionPulseAlpha = remember { Animatable(0.3f) }
 
             // Define ring colors matching the concept
-            val cyanColor = Color(0xFF4DEEEA)
-            val purpleColor = Color(0xFFC084FC)
-            val greenSplashColor = Color(0xFF10B981)
-            val greenNeonColor = Color(0xFF00FF87)
+            val pinkAccent = if (classicTheme) Color(0xFF4DEEEA) else palette.primary
+            val violetAccent = if (classicTheme) Color(0xFFC084FC) else palette.secondary
+            val connectionGlow = if (classicTheme) Color(0xFF10B981) else Color(0xFF24D998)
+            val connectionHighlight = if (classicTheme) Color(0xFF00FF87) else Color(0xFF86FFD0)
+            val idleLogoAccent = if (classicTheme) Color(0xFF53E5EF) else Color(0xFF81E4C0)
             
             LaunchedEffect(viewModel.isConnected) {
                 if (viewModel.isConnected) {
-                    // Trigger double-wave green splash burst
+                    // Trigger double-wave burst
                     launch {
-                        greenSplash1Scale.snapTo(0.8f)
-                        greenSplash1Alpha.snapTo(0.9f)
-                        greenSplash1Scale.animateTo(
+                        connectionWave1Scale.snapTo(0.8f)
+                        connectionWave1Alpha.snapTo(0.9f)
+                        connectionWave1Scale.animateTo(
                             targetValue = 2.5f,
                             animationSpec = tween(800, easing = FastOutSlowInEasing)
                         )
-                        greenSplash1Alpha.animateTo(
+                        connectionWave1Alpha.animateTo(
                             targetValue = 0f,
                             animationSpec = tween(500, easing = LinearEasing)
                         )
                     }
                     launch {
                         kotlinx.coroutines.delay(120)
-                        greenSplash2Scale.snapTo(0.8f)
-                        greenSplash2Alpha.snapTo(0.75f)
-                        greenSplash2Scale.animateTo(
+                        connectionWave2Scale.snapTo(0.8f)
+                        connectionWave2Alpha.snapTo(0.75f)
+                        connectionWave2Scale.animateTo(
                             targetValue = 2.7f,
                             animationSpec = tween(950, easing = FastOutSlowInEasing)
                         )
-                        greenSplash2Alpha.animateTo(
+                        connectionWave2Alpha.animateTo(
                             targetValue = 0f,
                             animationSpec = tween(600, easing = LinearEasing)
                         )
                     }
                     launch {
-                        greenPulseAlpha.animateTo(
+                        connectionPulseAlpha.animateTo(
                             targetValue = 0.65f,
                             animationSpec = infiniteRepeatable(
                                 animation = tween(1200, easing = FastOutSlowInEasing),
@@ -368,9 +394,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         )
                     }
                 } else {
-                    greenSplash1Alpha.snapTo(0f)
-                    greenSplash2Alpha.snapTo(0f)
-                    greenPulseAlpha.snapTo(0.3f)
+                    connectionWave1Alpha.snapTo(0f)
+                    connectionWave2Alpha.snapTo(0f)
+                    connectionPulseAlpha.snapTo(0.3f)
                 }
             }
             
@@ -414,14 +440,14 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                 modifier = Modifier.size(240.dp).padding(vertical = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                // Background Radial Glow (Turns green and pulses when connected)
+                // Background glow pulses when connected
                 Box(
                     modifier = Modifier
                         .size(240.dp)
                         .background(
                             brush = Brush.radialGradient(
                                 colors = listOf(
-                                    if (viewModel.isConnected) greenSplashColor.copy(alpha = greenPulseAlpha.value * 0.5f) else cyanColor.copy(alpha = 0.15f),
+                                    if (viewModel.isConnected) connectionGlow.copy(alpha = connectionPulseAlpha.value * 0.5f) else pinkAccent.copy(alpha = 0.15f),
                                     Color.Transparent
                                 )
                             ),
@@ -430,16 +456,16 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                 )
 
                 // Green Burst Waves (radiated on connection success)
-                if (greenSplash1Alpha.value > 0f) {
+                if (connectionWave1Alpha.value > 0f) {
                     Box(
                         modifier = Modifier
                             .size(96.dp)
-                            .scale(greenSplash1Scale.value)
+                            .scale(connectionWave1Scale.value)
                             .background(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        greenNeonColor.copy(alpha = greenSplash1Alpha.value * 0.7f),
-                                        greenSplashColor.copy(alpha = greenSplash1Alpha.value * 0.4f),
+                                        connectionHighlight.copy(alpha = connectionWave1Alpha.value * 0.7f),
+                                        connectionGlow.copy(alpha = connectionWave1Alpha.value * 0.4f),
                                         Color.Transparent
                                     )
                                 ),
@@ -447,20 +473,20 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                             )
                             .border(
                                 width = 2.dp,
-                                color = greenNeonColor.copy(alpha = greenSplash1Alpha.value),
+                                color = connectionHighlight.copy(alpha = connectionWave1Alpha.value),
                                 shape = CircleShape
                             )
                     )
                 }
-                if (greenSplash2Alpha.value > 0f) {
+                if (connectionWave2Alpha.value > 0f) {
                     Box(
                         modifier = Modifier
                             .size(96.dp)
-                            .scale(greenSplash2Scale.value)
+                            .scale(connectionWave2Scale.value)
                             .background(
                                 brush = Brush.radialGradient(
                                     colors = listOf(
-                                        greenSplashColor.copy(alpha = greenSplash2Alpha.value * 0.5f),
+                                        connectionGlow.copy(alpha = connectionWave2Alpha.value * 0.5f),
                                         Color.Transparent
                                     )
                                 ),
@@ -468,7 +494,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                             )
                             .border(
                                 width = 1.5.dp,
-                                color = greenSplashColor.copy(alpha = greenSplash2Alpha.value),
+                                color = connectionGlow.copy(alpha = connectionWave2Alpha.value),
                                 shape = CircleShape
                             )
                     )
@@ -476,7 +502,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
 
                 // Outer Orbit 3
                 val ring3Scale = if (viewModel.isConnecting) 0.95f else 1f
-                val ring3Color = if (viewModel.isConnected) greenSplashColor.copy(alpha = 0.4f) else purpleColor.copy(alpha = 0.2f)
+                val ring3Color = if (viewModel.isConnected) connectionGlow.copy(alpha = 0.4f) else violetAccent.copy(alpha = 0.2f)
                 Box(
                     modifier = Modifier
                         .size(200.dp) // Adjusted to fit screen
@@ -488,7 +514,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                             shape = CircleShape
                         )
                 ) {
-                    val orbitDotColor = if (viewModel.isConnected) greenNeonColor else purpleColor
+                    val orbitDotColor = if (viewModel.isConnected) connectionHighlight else violetAccent
                     Box(
                         modifier = Modifier
                             .align(Alignment.TopCenter)
@@ -509,11 +535,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                 ) {
                     val brush = if (viewModel.isConnected) {
                         Brush.linearGradient(
-                            colors = listOf(greenNeonColor.copy(alpha = 0.9f), Color(0xFF059669).copy(alpha = 0.2f), greenSplashColor.copy(alpha = 0.9f))
+                            colors = listOf(connectionHighlight.copy(alpha = 0.9f), palette.tertiary.copy(alpha = 0.2f), connectionGlow.copy(alpha = 0.9f))
                         )
                     } else {
                         Brush.linearGradient(
-                            colors = listOf(cyanColor.copy(alpha = 0.85f), Color(0xFFA855F7).copy(alpha = 0.1f), purpleColor.copy(alpha = 0.85f))
+                            colors = listOf(pinkAccent.copy(alpha = 0.85f), violetAccent.copy(alpha = 0.1f), violetAccent.copy(alpha = 0.85f))
                         )
                     }
                     drawArc(
@@ -533,9 +559,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         .scale(ring1Scale)
                         .rotate(rotation1.value)
                 ) {
-                    val ring1Color = if (viewModel.isConnected) greenNeonColor else cyanColor
+                    val ring1Color = if (viewModel.isConnected) connectionHighlight else pinkAccent
                     val brush = Brush.linearGradient(
-                        colors = listOf(ring1Color, Color(0xFFA855F7).copy(alpha = 0f))
+                        colors = listOf(ring1Color, violetAccent.copy(alpha = 0f))
                     )
                     drawArc(
                         brush = brush,
@@ -566,27 +592,36 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         .shadow(
                             elevation = if (viewModel.isConnected) 36.dp else 30.dp,
                             shape = RoundedCornerShape(26.dp),
-                            ambientColor = if (viewModel.isConnected) greenSplashColor else Color.Black.copy(alpha = 0.5f),
-                            spotColor = if (viewModel.isConnected) greenNeonColor else Color.Black.copy(alpha = 0.5f)
+                            ambientColor = if (viewModel.isConnected) connectionGlow else Color.Black.copy(alpha = 0.5f),
+                            spotColor = if (viewModel.isConnected) connectionHighlight else Color.Black.copy(alpha = 0.5f)
                         ),
                     shape = RoundedCornerShape(26.dp),
                     color = Color.Transparent, // We use background for gradient
                     border = BorderStroke(
                         width = if (viewModel.isConnected) 1.5.dp else 1.dp,
-                        color = if (viewModel.isConnected) greenNeonColor.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.15f)
+                        color = if (viewModel.isConnected) connectionHighlight.copy(alpha = 0.85f) else Color.White.copy(alpha = 0.15f)
                     )
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .background(
-                                brush = Brush.verticalGradient(
-                                    colors = if (viewModel.isConnected) {
+                            .then(
+                                if (classicTheme) {
+                                    val colors = if (viewModel.isConnected) {
                                         listOf(Color(0xFF0F382C), Color(0xFF09201A))
                                     } else {
                                         listOf(Color(0xFF2A1E47), Color(0xFF17112B))
                                     }
-                                )
+                                    Modifier.background(Brush.verticalGradient(colors))
+                                } else if (viewModel.isConnected) {
+                                    Modifier.flowingGradient(
+                                        Color(0xFF0B674D), Color(0xFF218465), Color(0xFF104938)
+                                    )
+                                } else {
+                                    Modifier.flowingGradient(
+                                        Color(0xFF20342F), Color(0xFF31574B), Color(0xFF28233E)
+                                    )
+                                }
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -597,7 +632,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                 .background(
                                     brush = Brush.radialGradient(
                                         colors = listOf(
-                                            if (viewModel.isConnected) greenNeonColor.copy(alpha = 0.35f) else cyanColor.copy(alpha = 0f),
+                                            if (viewModel.isConnected) connectionHighlight.copy(alpha = 0.35f) else pinkAccent.copy(alpha = 0f),
                                             Color.Transparent
                                         )
                                     )
@@ -605,10 +640,10 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         )
                         
                         if (viewModel.isConnecting || viewModel.isStopping) {
-                            CircularProgressIndicator(Modifier.size(48.dp), strokeWidth = 2.dp, color = cyanColor)
+                            CircularProgressIndicator(Modifier.size(48.dp), strokeWidth = 2.dp, color = connectionHighlight)
                         } else {
                             // Official Aether App Logo (1:1 with aether_logo.xml)
-                            val logoGlowColor = if (viewModel.isConnected) greenNeonColor else Color(0xFF53E5EF)
+                            val logoGlowColor = if (viewModel.isConnected) connectionHighlight else idleLogoAccent
                             Box(
                                 modifier = Modifier
                                     .size(54.dp)
@@ -631,11 +666,15 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                     
                                     val logoGrad = if (viewModel.isConnected) {
                                         Brush.linearGradient(
-                                            colors = listOf(Color(0xFF00FF87), Color(0xFF10B981), Color(0xFF059669))
+                                            colors = listOf(Color(0xFFDEFFF0), connectionHighlight, connectionGlow)
                                         )
                                     } else {
                                         Brush.linearGradient(
-                                            colors = listOf(Color(0xFF53E5EF), Color(0xFF3B82F6), Color(0xFFA05CFA))
+                                            colors = if (classicTheme) {
+                                                listOf(idleLogoAccent, Color(0xFF3B82F6), Color(0xFFA05CFA))
+                                            } else {
+                                                listOf(Color(0xFFB8F3DE), idleLogoAccent, Color(0xFF76BAAE))
+                                            }
                                         )
                                     }
                                     
@@ -710,7 +749,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
-                        color = if (viewModel.isConnected) palette.primary else palette.onSurface
+                        color = if (viewModel.isConnected) palette.tertiary else palette.onSurface
                     )
                     if (viewModel.isConnected) {
                         Icon(
@@ -931,12 +970,12 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                 ) {
                                     Surface(
                                         shape = CircleShape,
-                                        color = Color(0xFF10B981).copy(alpha = 0.15f)
+                                        color = palette.tertiary.copy(alpha = 0.15f)
                                     ) {
                                         Icon(
                                             Icons.Default.ArrowDownward,
                                             contentDescription = "Загрузка",
-                                            tint = Color(0xFF10B981),
+                                            tint = palette.tertiary,
                                             modifier = Modifier.padding(4.dp).size(14.dp)
                                         )
                                     }
@@ -1132,7 +1171,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                             color = palette.onSurfaceVariant,
                                             textAlign = TextAlign.Center
                                         )
-                                        Button(
+                                        AetherButton(
                                             onClick = { selectedTab = 4 },
                                             shape = RoundedCornerShape(12.dp)
                                         ) {
@@ -1150,7 +1189,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                     val isAutoSelected = viewModel.isAutoSelect
                                     val autoLatency = bestNode?.latencyMs ?: -1L
                                     val autoPingColor = when {
-                                        autoLatency in 1..59 -> Color(0xFF10B981)
+                                        autoLatency in 1..59 -> palette.tertiary
                                         autoLatency in 60..120 -> Color(0xFFF59E0B)
                                         autoLatency > 120 -> Color(0xFFEF4444)
                                         else -> palette.onSurfaceVariant.copy(alpha = 0.4f)
@@ -1207,7 +1246,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                     val groups = viewModel.getLocationGroups()
                                     groups.forEach { group ->
                                         val pingColor = when {
-                                            group.bestLatencyMs in 1..59 -> Color(0xFF10B981)
+                                            group.bestLatencyMs in 1..59 -> palette.tertiary
                                             group.bestLatencyMs in 60..120 -> Color(0xFFF59E0B)
                                             group.bestLatencyMs > 120 -> Color(0xFFEF4444)
                                             else -> palette.onSurfaceVariant.copy(alpha = 0.4f)
@@ -1267,7 +1306,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                     viewModel.nodes.forEachIndexed { index, node ->
                                         val isSelected = index == viewModel.selectedNodeIndex && !viewModel.isAutoSelect
                                         val pingColor = when {
-                                            node.latencyMs in 1..59 -> Color(0xFF10B981)
+                                            node.latencyMs in 1..59 -> palette.tertiary
                                             node.latencyMs in 60..120 -> Color(0xFFF59E0B)
                                             node.latencyMs > 120 -> Color(0xFFEF4444)
                                             else -> palette.onSurfaceVariant.copy(alpha = 0.4f)
@@ -1386,7 +1425,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                             color = if (subExpired) Color(0xFFEF4444) else palette.primary
                                         )
                                     }
-                                    Button(
+                                    AetherButton(
                                         onClick = { viewModel.onRenewClicked { showPaymentDialog = true } },
                                         shape = RoundedCornerShape(12.dp)
                                     ) {
@@ -1468,7 +1507,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                             }
                         }
 
-                        Button(
+                        AetherButton(
                             onClick = { viewModel.fetchSubscription() },
                             modifier = Modifier.fillMaxWidth(),
                             enabled = !viewModel.isLoading && viewModel.username.isNotBlank(),
@@ -1505,7 +1544,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                     ) {
                         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
 
-                            // Кнопка: Тема оформления
+                            // Темы
                             Surface(
                                 onClick = { showThemeDialog = true },
                                 shape = RoundedCornerShape(16.dp),
@@ -1520,13 +1559,9 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                         Icon(Icons.Default.Palette, null, Modifier.padding(10.dp).size(22.dp), tint = palette.onPrimaryContainer)
                                     }
                                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                        Text("Тема оформления", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                        val themeLabel = when (viewModel.themeMode) {
-                                            "Dark" -> "Тёмная"
-                                            "Light" -> "Светлая"
-                                            else -> "Системная"
-                                        }
-                                        Text(themeLabel, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
+                                        Text("Темы", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        val themeName = if (classicTheme) "Чернильный фиолетовый" else "Северное сияние"
+                                        Text(themeName, style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
                                     }
                                     Icon(Icons.Default.ChevronRight, null, tint = palette.onSurfaceVariant)
                                 }
@@ -1742,7 +1777,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         )
                     },
                     confirmButton = {
-                        Button(onClick = {
+                        AetherButton(onClick = {
                             if (newAccountUsername.isNotBlank()) {
                                 viewModel.addAccount(newAccountUsername, context)
                                 newAccountUsername = ""
@@ -1787,7 +1822,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                 }
             },
             confirmButton = {
-                Button(onClick = {
+                AetherButton(onClick = {
                     viewModel.updateProfile(editPaymentEmail, editNewPassword.ifBlank { null }) { _, msg ->
                         android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
                     }
@@ -1809,34 +1844,24 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
                     .padding(horizontal = 24.dp)
-                    .padding(bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                    .padding(bottom = 24.dp)
             ) {
-                Text("Тема оформления", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Выберите внешний вид приложения", style = MaterialTheme.typography.bodySmall, color = palette.onSurfaceVariant)
-                Spacer(Modifier.height(4.dp))
-                val themes = mapOf("Dark" to "Темная", "Light" to "Светлая", "System" to "Системная")
-                themes.forEach { (key, label) ->
-                    val selected = viewModel.themeMode == key
-                    Surface(
-                        onClick = {
-                            viewModel.updateThemeMode(key)
-                            showThemeDialog = false
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        color = if (selected) palette.primaryContainer else palette.surfaceVariant,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(label, fontWeight = FontWeight.Medium)
-                            RadioButton(selected = selected, onClick = null)
-                        }
+                Text("Темы", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(16.dp))
+                Text("Тема оформления", style = MaterialTheme.typography.titleMedium)
+                val displayModes = listOf("Dark" to "Тёмная", "Light" to "Светлая", "System" to "Системная")
+                Column(Modifier.selectableGroup()) {
+                    displayModes.forEach { (mode, label) ->
+                        ThemeOption(label, viewModel.themeMode == mode) { viewModel.updateThemeMode(mode) }
                     }
+                }
+                HorizontalDivider(Modifier.padding(vertical = 12.dp))
+                Text("Тема приложения", style = MaterialTheme.typography.titleMedium)
+                Column(Modifier.selectableGroup()) {
+                    ThemeOption("Северное сияние", !classicTheme) { viewModel.updateClassicTheme(false) }
+                    ThemeOption("Чернильный фиолетовый", classicTheme) { viewModel.updateClassicTheme(true) }
                 }
             }
         }
@@ -2040,7 +2065,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                         shape = RoundedCornerShape(4.dp),
                                         color = when (log.tag) {
                                             "PROXY" -> Color(0xFF8B5CF6).copy(alpha = 0.2f)
-                                            "DIRECT" -> Color(0xFF10B981).copy(alpha = 0.2f)
+                                            "DIRECT" -> palette.tertiary.copy(alpha = 0.2f)
                                             "BLOCK" -> Color(0xFFEF4444).copy(alpha = 0.2f)
                                             "DNS" -> Color(0xFF06B6D4).copy(alpha = 0.2f)
                                             "INBOUND" -> Color(0xFF3B82F6).copy(alpha = 0.2f)
@@ -2059,7 +2084,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                                             color = when (log.tag) {
                                                 "PROXY" -> Color(0xFF7C3AED)
-                                                "DIRECT" -> Color(0xFF059669)
+                                                "DIRECT" -> palette.tertiary
                                                 "BLOCK" -> Color(0xFFDC2626)
                                                 "DNS" -> Color(0xFF0891B2)
                                                 "INBOUND" -> Color(0xFF2563EB)
@@ -2180,7 +2205,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                 }
             },
             confirmButton = {
-                Button(
+                AetherButton(
                     onClick = { viewModel.downloadAndInstallUpdate(context, updateInfo) },
                     enabled = !viewModel.isDownloadingUpdate
                 ) {
@@ -2318,7 +2343,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Button(
+                        AetherButton(
                             onClick = {
                                 viewModel.claimTrial { message ->
                                     android.widget.Toast.makeText(context, message, android.widget.Toast.LENGTH_LONG).show()
@@ -2333,7 +2358,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                         ) {
                             if (viewModel.isTrialLoading) {
                                 CircularProgressIndicator(
-                                    color = palette.onPrimary,
+                                    color = LocalContentColor.current,
                                     modifier = Modifier.size(20.dp),
                                     strokeWidth = 2.5.dp
                                 )
@@ -2614,11 +2639,11 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                     )
                 }
 
-                Button(
+                AetherButton(
                     onClick = {
                         if (targetAccountInput.isBlank()) {
                             viewModel.paymentError = "Укажите логин (name), sub_id или email"
-                            return@Button
+                            return@AetherButton
                         }
                         viewModel.openPaymentUrl(
                             context = context,
@@ -2635,7 +2660,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                 ) {
                     if (viewModel.isPaymentLoading) {
                         CircularProgressIndicator(
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = LocalContentColor.current,
                             modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp
                         )
@@ -2805,6 +2830,22 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun ThemeOption(label: String, selected: Boolean, onSelect: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, onClick = onSelect, role = Role.RadioButton)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge)
+        RadioButton(selected = selected, onClick = null)
     }
 }
 

@@ -37,6 +37,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.offset
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.example.v2rayng.ui.theme.LocalClassicTheme
 import kotlin.time.Duration.Companion.milliseconds
 
 @Composable
@@ -77,18 +78,19 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
         onSplashFinished()
     }
 
-    val primaryCyan = Color(0xFF4EF2E8)
-    val secondaryBlue = Color(0xFF60A5FA)
-    val accentPurple = Color(0xFF9D7BF7)
+    val classicTheme = LocalClassicTheme.current
+    val pinkAccent = if (classicTheme) Color(0xFF4EF2E8) else Color(0xFFDCA6CE)
+    val violetAccent = if (classicTheme) Color(0xFF60A5FA) else Color(0xFFB9A6DB)
+    val mintAccent = if (classicTheme) Color(0xFF9D7BF7) else Color(0xFFC8DBD2)
 
     val gradientBrush = Brush.verticalGradient(
-        colors = listOf(primaryCyan, secondaryBlue, accentPurple)
+        colors = listOf(pinkAccent, violetAccent, mintAccent)
     )
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF09080F)), // Aether Deep Dark Bg
+            .background(if (classicTheme) Color(0xFF09080F) else Color(0xFF09070C)), // Aether Deep Dark Bg
         contentAlignment = Alignment.Center
     ) {
         // Soft background glow
@@ -98,7 +100,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                 .alpha(glowOpacity.value)
                 .background(
                     brush = Brush.radialGradient(
-                        colors = listOf(accentPurple.copy(alpha = 0.15f), Color.Transparent)
+                        colors = listOf(mintAccent.copy(alpha = 0.15f), Color.Transparent)
                     )
                 )
         )
@@ -114,7 +116,11 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                     .shadow(18.dp, androidx.compose.foundation.shape.RoundedCornerShape(24.dp))
                     .background(
                         brush = Brush.linearGradient(
-                            colors = listOf(Color(0xFF322459), Color(0xFF231840), Color(0xFF1A1230))
+                            colors = if (classicTheme) {
+                                listOf(Color(0xFF322459), Color(0xFF231840), Color(0xFF1A1230))
+                            } else {
+                                listOf(Color(0xFF4E2044), Color(0xFF261426), Color(0xFF130E18))
+                            }
                         ),
                         shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp)
                     ),
@@ -143,7 +149,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                             lineTo(rx(24f), ry(35.5f))
                             close()
                         }
-                        drawPath(shieldPath, color = Color(0xFF130E24), alpha = ((currentProgress - 0.5f) * 2f).coerceIn(0f, 1f))
+                        drawPath(shieldPath, color = Color(0xFF130E18), alpha = ((currentProgress - 0.5f) * 2f).coerceIn(0f, 1f))
                     }
 
                     // Stroke parameters
@@ -223,7 +229,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
                 fontSize = 26.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 6.sp,
-                color = Color(0xFFCBB7FF),
+                color = Color(0xFFE9D1E6),
                 modifier = Modifier
                     .alpha(1f - titleBlurAndOffset.value)
                     .offset(y = (titleBlurAndOffset.value * 14).dp)
@@ -232,7 +238,7 @@ fun SplashScreen(onSplashFinished: () -> Unit) {
             Text(
                 text = "Безопасное и конфиденциальное соединение",
                 fontSize = 11.sp,
-                color = Color(0xFF857D99),
+                color = Color(0xFFC4B4C8),
                 modifier = Modifier
                     .padding(top = 6.dp)
                     .alpha(1f - titleBlurAndOffset.value)

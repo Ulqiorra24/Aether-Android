@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
             val viewModel: MainViewModel = viewModel()
             var showSplash by remember { mutableStateOf(true) }
 
-            AetherTheme(themeMode = viewModel.themeMode) {
+            AetherTheme(themeMode = viewModel.themeMode, classicTheme = viewModel.classicTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                 ) {

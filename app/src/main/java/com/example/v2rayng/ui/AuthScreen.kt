@@ -61,14 +61,14 @@ fun AuthScreen(
             .drawBehind {
                 drawRect(
                     Brush.radialGradient(
-                        listOf(Color(0xFF7928CA).copy(alpha = if (dark) 0.36f else 0.12f), Color.Transparent),
+                        listOf(palette.primary.copy(alpha = if (dark) 0.36f else 0.12f), Color.Transparent),
                         center = Offset(size.width * 0.5f, size.height * 0.15f),
                         radius = size.width * 0.95f
                     )
                 )
                 drawRect(
                     Brush.radialGradient(
-                        listOf(Color(0xFF9B2DC3).copy(alpha = if (dark) 0.22f else 0.09f), Color.Transparent),
+                        listOf(palette.secondary.copy(alpha = if (dark) 0.22f else 0.09f), Color.Transparent),
                         center = Offset(size.width * 0.5f, size.height * 0.85f),
                         radius = size.width
                     )
@@ -143,9 +143,11 @@ fun AuthScreen(
                                 selected = selectedTab == index,
                                 onClick = {
                                     selectedTab = index
+                                    verificationCode = ""
                                     localError = null
                                     viewModel.cancelRegistrationCodeStep()
                                 },
+                                enabled = !viewModel.isAuthLoading,
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = tabs.size)
                             ) {
                                 Text(label, fontSize = 12.sp, maxLines = 1, fontWeight = FontWeight.SemiBold)
@@ -194,7 +196,7 @@ fun AuthScreen(
 
                     when (selectedTab) {
                         // TAB 0: LOGIN (BY USERNAME OR EMAIL)
-                        0 -> {
+                        0 -> if (challengeId == null) {
                             OutlinedTextField(
                                 value = loginOrEmail,
                                 onValueChange = {
@@ -255,13 +257,15 @@ fun AuthScreen(
                                 }
                             }
 
-                            Button(
+                            AetherButton(
                                 onClick = {
                                     if (loginOrEmail.isBlank() || password.isBlank()) {
                                         localError = "Заполните Логин/Email и Пароль"
-                                        return@Button
+                                        return@AetherButton
                                     }
                                     viewModel.loginUser(loginOrEmail, password)
+                                    password = ""
+                                    verificationCode = ""
                                 },
                                 enabled = !viewModel.isAuthLoading,
                                 shape = RoundedCornerShape(14.dp),
@@ -273,11 +277,47 @@ fun AuthScreen(
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(22.dp),
                                         strokeWidth = 2.dp,
-                                        color = palette.onPrimary
+                                        color = LocalContentColor.current
                                     )
                                 } else {
-                                    Text("Войти", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                    Text("Получить код", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                 }
+                            }
+                        } else {
+                            Text(
+                                "Мы отправили код на подтверждённый Email. Он действует 15 минут.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = palette.onSurfaceVariant
+                            )
+                            OutlinedTextField(
+                                value = verificationCode,
+                                onValueChange = { verificationCode = it.filter { digit -> digit in '0'..'9' }.take(6) },
+                                label = { Text("Код из письма") },
+                                singleLine = true,
+                                enabled = !viewModel.isAuthLoading,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            AetherButton(
+                                onClick = { viewModel.confirmLogin(challengeId, verificationCode) },
+                                enabled = verificationCode.length == 6 && !viewModel.isAuthLoading,
+                                modifier = Modifier.fillMaxWidth().height(50.dp)
+                            ) {
+                                if (viewModel.isAuthLoading) {
+                                    CircularProgressIndicator(modifier = Modifier.size(22.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Text("Подтвердить код и войти")
+                                }
+                            }
+                            TextButton(
+                                onClick = {
+                                    verificationCode = ""
+                                    viewModel.cancelRegistrationCodeStep()
+                                },
+                                enabled = !viewModel.isAuthLoading,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Вернуться к входу")
                             }
                         }
 
@@ -363,23 +403,23 @@ fun AuthScreen(
 
                                 Spacer(Modifier.height(4.dp))
 
-                                Button(
+                                AetherButton(
                                     onClick = {
                                         if (login.isBlank()) {
                                             localError = "Введите логин"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         if (email.isBlank() || !email.contains("@")) {
                                             localError = "Введите корректный Email"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         if (password.length < 8) {
                                             localError = "Пароль должен содержать минимум 8 символов"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         if (password != confirmPassword) {
                                             localError = "Пароли не совпадают"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         viewModel.startRegistration(
                                             login = login,
@@ -398,7 +438,7 @@ fun AuthScreen(
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(22.dp),
                                             strokeWidth = 2.dp,
-                                            color = palette.onPrimary
+                                            color = LocalContentColor.current
                                         )
                                     } else {
                                         Text("Получить код подтверждения", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -433,11 +473,11 @@ fun AuthScreen(
 
                                 Spacer(Modifier.height(4.dp))
 
-                                Button(
+                                AetherButton(
                                     onClick = {
                                         if (verificationCode.length < 6) {
                                             localError = "Введите 6-значный код из письма"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         viewModel.confirmRegistration(challengeId, verificationCode)
                                     },
@@ -451,7 +491,7 @@ fun AuthScreen(
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(22.dp),
                                             strokeWidth = 2.dp,
-                                            color = palette.onPrimary
+                                            color = LocalContentColor.current
                                         )
                                     } else {
                                         Text("Подтвердить код и войти", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -564,23 +604,23 @@ fun AuthScreen(
 
                                 Spacer(Modifier.height(4.dp))
 
-                                Button(
+                                AetherButton(
                                     onClick = {
                                         if (login.isBlank() || subId.isBlank()) {
                                             localError = "Заполните Логин подписки и ID подписки"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         if (email.isBlank() || !email.contains("@")) {
                                             localError = "Введите корректный Email для подтверждения"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         if (password.length < 8) {
                                             localError = "Пароль должен содержать не менее 8 символов"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         if (password != confirmPassword) {
                                             localError = "Пароли не совпадают"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         viewModel.startRegistration(
                                             login = login,
@@ -600,7 +640,7 @@ fun AuthScreen(
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(22.dp),
                                             strokeWidth = 2.dp,
-                                            color = palette.onPrimary
+                                            color = LocalContentColor.current
                                         )
                                     } else {
                                         Text("Привязать подписку", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -635,11 +675,11 @@ fun AuthScreen(
 
                                 Spacer(Modifier.height(4.dp))
 
-                                Button(
+                                AetherButton(
                                     onClick = {
                                         if (verificationCode.length < 6) {
                                             localError = "Введите 6-значный код из письма"
-                                            return@Button
+                                            return@AetherButton
                                         }
                                         viewModel.confirmRegistration(challengeId, verificationCode)
                                     },
@@ -653,7 +693,7 @@ fun AuthScreen(
                                         CircularProgressIndicator(
                                             modifier = Modifier.size(22.dp),
                                             strokeWidth = 2.dp,
-                                            color = palette.onPrimary
+                                            color = LocalContentColor.current
                                         )
                                     } else {
                                         Text("Подтвердить привязку подписки", fontWeight = FontWeight.Bold, fontSize = 15.sp)
@@ -817,7 +857,7 @@ fun PasswordResetDialog(viewModel: MainViewModel) {
             }
         },
         confirmButton = {
-            Button(
+            AetherButton(
                 onClick = {
                     when (viewModel.resetStep) {
                         0 -> viewModel.startPasswordReset(emailInput)
@@ -829,7 +869,7 @@ fun PasswordResetDialog(viewModel: MainViewModel) {
                 shape = RoundedCornerShape(12.dp)
             ) {
                 if (viewModel.isResetLoading) {
-                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = palette.onPrimary)
+                    CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp, color = LocalContentColor.current)
                 } else {
                     Text(
                         when (viewModel.resetStep) {

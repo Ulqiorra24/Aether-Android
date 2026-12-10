@@ -109,6 +109,10 @@ class VpnPrefs(context: Context) {
         get() = prefs.getString("theme_mode", "Dark") ?: "Dark"
         set(value) = prefs.edit().putString("theme_mode", value).apply()
 
+    var classicTheme: Boolean
+        get() = prefs.getBoolean("classic_theme", false)
+        set(value) = prefs.edit().putBoolean("classic_theme", value).apply()
+
     var bypassLan: Boolean
         get() = prefs.getBoolean("bypass_lan", true)
         set(value) = prefs.edit().putBoolean("bypass_lan", value).apply()
