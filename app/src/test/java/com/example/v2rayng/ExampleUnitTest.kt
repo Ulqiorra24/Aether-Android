@@ -1,5 +1,6 @@
 package com.example.v2rayng
 
+import com.example.v2rayng.ui.subscriptionDays
 import org.junit.Test
 import org.junit.Assert.*
 
@@ -11,20 +12,19 @@ class ExampleUnitTest {
 
     @Test
     fun testSubscriptionDaysCalculation() {
-        val expireSec = 1798705874L // Dec 31, 2026 08:31:14 UTC
-        val nowMs = System.currentTimeMillis() // Nov 26, 2026
-        val diffMs = expireSec * 1000L - nowMs
-        val days = if (diffMs <= 0) 0 else ((diffMs + 86400_000L - 1) / 86400_000L).toInt()
-        println("Calculated days from header expire 1798705874: $days")
-        assertTrue("Days should be positive", days > 0)
+        val now = 1_798_705_874_000L
+        val expiry = now / 1000 + 1
+        assertEquals(1, subscriptionDays(expiry, now))
+        assertEquals(31, subscriptionDays(expiry + 30 * 86400, now))
+        assertEquals(30, subscriptionDays(expiry - 1 + 30 * 86400, now))
     }
 
     @Test
     fun testExpiredTodayReturnsZero() {
-        val nowMs = System.currentTimeMillis()
-        val expiredSecToday = (nowMs - 3600_000L) / 1000L // 1 hour ago today
-        val diffMs = expiredSecToday * 1000L - nowMs
-        val days = if (diffMs <= 0) 0 else ((diffMs + 86400_000L - 1) / 86400_000L).toInt()
-        assertEquals(0, days)
+        val now = 1_798_705_874_000L
+        assertEquals(0, subscriptionDays(now / 1000 - 3600, now))
+        assertEquals(0, subscriptionDays(now / 1000, now))
+        assertNull(subscriptionDays(0, now))
+        assertNull(subscriptionDays(null, now))
     }
 }

@@ -2501,7 +2501,7 @@ fun MainScreen(viewModel: MainViewModel = viewModel(), initialTab: Int = 0) {
         val paymentSheetScroll = rememberScrollState()
         val isImeVisible = WindowInsets.isImeVisible
         val activeLogin = viewModel.username.ifBlank { viewModel.userEmail }
-        val activePaymentEmail = viewModel.paymentEmail.ifBlank { activeLogin }
+        val activePaymentEmail = activeLogin.ifBlank { viewModel.paymentEmail }
 
         var targetAccountInput by rememberSaveable {
             mutableStateOf(activePaymentEmail)

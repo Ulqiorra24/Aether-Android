@@ -282,7 +282,7 @@ class AuthRepository {
             }
         }
 
-    suspend fun getSupportMessages(baseUrl: String, email: String, username: String): Result<List<SupportMessage>> =
+    suspend fun getSupportMessages(baseUrl: String, email: String, username: String, token: String): Result<List<SupportMessage>> =
         withContext(Dispatchers.IO) {
             try {
                 val encEmail = java.net.URLEncoder.encode(email, "UTF-8")
@@ -292,6 +292,8 @@ class AuthRepository {
                     requestMethod = "GET"
                     connectTimeout = 10_000
                     readTimeout = 10_000
+                    instanceFollowRedirects = false
+                    if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
                     setRequestProperty("Accept", "application/json")
                 }
                 val statusCode = connection.responseCode
@@ -322,7 +324,7 @@ class AuthRepository {
             }
         }
 
-    suspend fun sendSupportMessage(baseUrl: String, email: String, username: String, message: String): Result<Unit> =
+    suspend fun sendSupportMessage(baseUrl: String, email: String, username: String, message: String, token: String): Result<Unit> =
         withContext(Dispatchers.IO) {
             try {
                 val url = URL("$baseUrl/api/support")
@@ -332,6 +334,8 @@ class AuthRepository {
                     readTimeout = 10_000
                     doOutput = true
                     setRequestProperty("Content-Type", "application/json; charset=UTF-8")
+                    instanceFollowRedirects = false
+                    if (token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
                     setRequestProperty("Accept", "application/json")
                 }
                 val payload = JSONObject().apply {

@@ -767,7 +767,7 @@ class V2RayVpnService : VpnService() {
                     val currentNick = username.ifBlank { email.substringBefore("@") }
                     val currentMail = email.ifBlank { username }
                     if (currentNick.isNotBlank() || currentMail.isNotBlank()) {
-                        val suppRes = authRepo.getSupportMessages(host, currentMail, currentNick)
+                        val suppRes = authRepo.getSupportMessages(host, currentMail, currentNick, prefs.authToken)
                         if (suppRes.isSuccess) {
                             val messages = suppRes.getOrDefault(emptyList())
                             val clearedTime = prefs.getLastClearedSupportTime(currentNick)

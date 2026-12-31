@@ -5,45 +5,29 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
-import javax.net.ssl.HttpsURLConnection
-import javax.net.ssl.SSLContext
-import javax.net.ssl.TrustManager
-import javax.net.ssl.X509TrustManager
-import java.security.cert.X509Certificate
+import android.net.Uri
 
 class SubscriptionRepository {
-    suspend fun fetchSubscription(host: String, username: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun fetchSubscription(host: String, username: String, token: String, personalUrl: String?): Result<String> = withContext(Dispatchers.IO) {
         try {
             val cleanHost = host.trimEnd('/')
-            val urlString = if (cleanHost.endsWith("/sub")) {
-                "$cleanHost/$username"
-            } else if (cleanHost.contains("/sub/")) {
-                cleanHost
-            } else {
-                "$cleanHost/sub/$username"
+            require(cleanHost == SecretObfuscator.getFixedHost())
+            val base = "$cleanHost/sub/"
+            val personal = personalUrl?.takeIf {
+                it.startsWith(base) && it.removePrefix(base).matches(Regex("[a-zA-Z0-9_-]{8,128}"))
             }
-
-            val url = URL(urlString)
+            val url = URL(personal ?: base + Uri.encode(username))
             val connection = (url.openConnection() as HttpURLConnection).apply {
-                if (this is HttpsURLConnection) {
-                    try {
-                        val trustAllCerts = arrayOf<TrustManager>(object : X509TrustManager {
-                            override fun getAcceptedIssuers(): Array<X509Certificate> = arrayOf()
-                            override fun checkClientTrusted(certs: Array<X509Certificate>, authType: String) {}
-                            override fun checkServerTrusted(certs: Array<X509Certificate>, authType: String) {}
-                        })
-                        val sc = SSLContext.getInstance("TLS")
-                        sc.init(null, trustAllCerts, java.security.SecureRandom())
-                        this.sslSocketFactory = sc.socketFactory
-                        this.hostnameVerifier = javax.net.ssl.HostnameVerifier { _, _ -> true }
-                    } catch (_: Exception) {}
-                }
+                useCaches = false
+                instanceFollowRedirects = false
+                if (personal == null && token.isNotBlank()) setRequestProperty("Authorization", "Bearer $token")
                 requestMethod = "GET"
                 connectTimeout = 15000
                 readTimeout = 15000
                 setRequestProperty("User-Agent", "Aether-Android")
             }
 
+            try {
             val responseCode = connection.responseCode
             if (responseCode == HttpURLConnection.HTTP_OK) {
                 val userInfoHeader = connection.getHeaderField("Subscription-Userinfo")
@@ -60,7 +44,7 @@ class SubscriptionRepository {
                 }
 
                 var resultText = decoded
-                if (!userInfoHeader.isNullOrBlank() && !resultText.contains("subscription-userinfo")) {
+                if (!userInfoHeader.isNullOrBlank()) {
                     resultText = "#subscription-userinfo: $userInfoHeader\n$resultText"
                 }
                 if (aetherUser.isNotBlank() || aetherEmail.isNotBlank()) {
@@ -69,8 +53,9 @@ class SubscriptionRepository {
 
                 Result.success(resultText)
             } else {
-                Result.failure(Exception("HTTP error $responseCode: Subscription not found for '$username'"))
+                Result.failure(Exception(if (responseCode == 401) "Войдите в аккаунт повторно" else "HTTP $responseCode"))
             }
+            } finally { connection.disconnect() }
         } catch (e: Exception) {
             Result.failure(Exception("${e.javaClass.simpleName}: ${e.localizedMessage ?: "Network error"}"))
         }

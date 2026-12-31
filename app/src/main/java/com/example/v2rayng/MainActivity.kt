@@ -37,6 +37,14 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             val viewModel: MainViewModel = viewModel()
+            androidx.compose.runtime.DisposableEffect(viewModel) {
+                val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                    if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME &&
+                        viewModel.isLoggedIn && !viewModel.isLoading) viewModel.fetchSubscription()
+                }
+                lifecycle.addObserver(observer)
+                onDispose { lifecycle.removeObserver(observer) }
+            }
             var showSplash by remember { mutableStateOf(true) }
 
             AetherTheme(themeMode = viewModel.themeMode, classicTheme = viewModel.classicTheme) {

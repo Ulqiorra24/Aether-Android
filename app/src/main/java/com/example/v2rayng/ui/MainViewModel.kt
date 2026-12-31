@@ -168,7 +168,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val currentNick = username.ifBlank { userEmail.substringBefore("@") }.ifBlank { "user" }
         val currentMail = userEmail.ifBlank { username }
         if (currentNick.isNotBlank() || currentMail.isNotBlank()) {
-            val suppRes = authRepository.getSupportMessages(fixedHost, currentMail, currentNick)
+            val suppRes = authRepository.getSupportMessages(fixedHost, currentMail, currentNick, prefs.authToken)
             if (suppRes.isSuccess) {
                 val messages = suppRes.getOrDefault(emptyList())
                 val clearedTime = prefs.getLastClearedSupportTime(currentNick)
@@ -245,7 +245,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val currentMail = userEmail.ifBlank { username }
         if (text.isBlank()) return
         kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
-            val res = authRepository.sendSupportMessage(fixedHost, currentMail, currentNick, text)
+            val res = authRepository.sendSupportMessage(fixedHost, currentMail, currentNick, text, prefs.authToken)
             if (res.isSuccess) {
                 refreshNewsAndSupport()
             }
@@ -262,11 +262,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
             val headerMatch = userInfoExpirePattern.find(subscriptionContent)
             val headerExpireSec = headerMatch?.groupValues?.get(1)?.toLongOrNull()
-            val headerDays = if (headerExpireSec != null && headerExpireSec > 0) {
-                val diffMs = headerExpireSec * 1000L - now
-                if (diffMs <= 0) 0
-                else ((diffMs + 86400_000L - 1) / 86400_000L).toInt()
-            } else null
+            val headerDays = subscriptionDays(headerExpireSec, now)
 
             val nodeDays = nodes.firstNotNullOfOrNull { node ->
                 remainingDaysPattern.find(node.name)?.groupValues?.get(1)?.toIntOrNull()
@@ -648,6 +644,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     try {
                         val conn = (java.net.URL(requestUrl).openConnection() as java.net.HttpURLConnection).apply {
                             requestMethod = "GET"
+                            instanceFollowRedirects = false
+                            useCaches = false
+                            if (prefs.authToken.isNotBlank()) setRequestProperty("Authorization", "Bearer ${prefs.authToken}")
                             connectTimeout = 30000
                             readTimeout = 30000
                         }
@@ -667,7 +666,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (!paymentUrl.isNullOrBlank()) {
                     withContext(Dispatchers.Main) {
                         try {
-                            val intent = Intent(Intent.ACTION_VIEW, android.net.Uri.parse(paymentUrl)).apply {
+                            val checkout = android.net.Uri.parse(paymentUrl)
+                            require(checkout.scheme == "https" && !checkout.host.isNullOrBlank())
+                            val intent = Intent(Intent.ACTION_VIEW, checkout).apply {
                                 flags = Intent.FLAG_ACTIVITY_NEW_TASK
                             }
                             context.startActivity(intent)
@@ -790,6 +791,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private var reconnectJob: Job? = null
     private var subscriptionJob: Job? = null
+    private var personalSubscription: Pair<String, String>? = null
     private var pingJob: Job? = null
 
     fun selectAccount(newUsername: String, context: android.content.Context? = null) {
@@ -1317,6 +1319,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ?: (if (loginInput.contains("@")) loginInput else "")
 
         prefs.authToken = authResult.token
+        personalSubscription = authResult.subscriptionUrl?.let { subUsername to it }
 
         username = subUsername
         prefs.currentUsername = subUsername
@@ -1343,9 +1346,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             subscriptionContent = decoded
             prefs.saveSubscription(subUsername, decoded)
             parseNodes(decoded)
-        } else {
-            fetchSubscriptionFor(subUsername)
         }
+        fetchSubscriptionFor(subUsername)
     }
 
     fun logout(context: android.content.Context? = null) {
@@ -1363,6 +1365,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         prefs.currentUsername = ""
         prefs.accounts = emptyList()
         accounts = emptyList()
+        personalSubscription = null
         isLoggedIn = false
         userEmail = ""
         username = ""
@@ -1506,7 +1509,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         statusMessage = "Загрузка подписки для $targetUser..."
 
         subscriptionJob = viewModelScope.launch {
-            val result = repository.fetchSubscription(fixedHost, targetUser)
+            val result = repository.fetchSubscription(fixedHost, targetUser, prefs.authToken,
+                personalSubscription?.takeIf { it.first == targetUser }?.second)
             kotlinx.coroutines.currentCoroutineContext().ensureActive()
             isLoading = false
             result.onSuccess { content ->
@@ -1556,7 +1560,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 pingNodes()
             }.onFailure { error ->
                 if (nodes.isNotEmpty()) {
-                    statusMessage = "Готов к подключению (${nodes.size} узлов)"
+                    statusMessage = "Сохранённые серверы. Подписка не обновлена: ${error.localizedMessage}"
                 } else {
                     statusMessage = "Ошибка подписки: ${error.localizedMessage ?: "Сбой"}"
                 }
